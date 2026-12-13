@@ -4,10 +4,8 @@ import (
 	"cmp"
 	"errors"
 	"io"
-	"net/http"
 	"slices"
 	"sort"
-	"strings"
 )
 
 // HTTP1Pairing describes the evidence for a final response to one request.
@@ -120,28 +118,7 @@ func (t HTTP1Transaction) ResponseArtifact() HTTP1ResponseArtifact {
 	}
 	a.ResponsePacketIndex, a.ResponsePacketPayloadOffset = r.PacketIndex, r.PacketPayloadOffset
 	a.BodyState = r.BodyState
-	if httpResponseHasNoBody(t.Request.Method, r.StatusCode) || r.StatusCode == http.StatusResetContent {
-		return a
-	}
-	var coverage HTTP1ArtifactCoverage
-	switch r.BodyState {
-	case HTTPBodyComplete:
-		coverage = HTTP1ArtifactComplete
-		if r.StatusCode == http.StatusPartialContent || slices.ContainsFunc(r.Headers, func(h HTTPHeader) bool {
-			return strings.EqualFold(h.Name, "Content-Range")
-		}) {
-			coverage = HTTP1ArtifactPartial
-		}
-	case HTTPBodyPartial:
-		coverage = HTTP1ArtifactPartial
-	default:
-		return a
-	}
-	if coverage == HTTP1ArtifactPartial && len(r.Body) == 0 {
-		return a
-	}
-	a.Coverage = coverage
-	a.Body = r.Body
+	a.Coverage, a.Body = httpResponseArtifactCoverage(t.Request.Method, r.StatusCode, r.Headers, r.BodyState, r.Body)
 	return a
 }
 

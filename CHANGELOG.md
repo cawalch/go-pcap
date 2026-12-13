@@ -14,6 +14,11 @@
   packets. Report incomplete keyed TLS observations, select seekable TLS and
   HTTP/1 openings before loading unrelated payloads, and expose decoded HTTP/1
   response artifact coverage (`ResponseArtifact`).
+- Add incremental TCP stream reassembly for live sessions
+  (`TCPStreamReassembler`, #320).
+- Add keyed HTTP/2 TLS opening coverage analysis (`AnalyzeKeyedHTTP2`, #318).
+- Extend decoded response artifact coverage (`ResponseArtifact`) to keyed
+  HTTP/1, HTTP/2, and HTTP/3 transactions (#319).
 - Extract shared HPACK and QPACK wire decoding, measure offline
   ChaCha20-Poly1305 coverage and embedded workload shared reads, and condense
   repository documentation and Go comments.
