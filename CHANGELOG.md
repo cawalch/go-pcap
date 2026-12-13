@@ -2,12 +2,21 @@
 
 ## Unreleased
 
-- Add authenticated QUIC ALPN, connection-ID rotation, key updates, HTTP/3
-  transaction evidence, ordinary DNS-over-QUIC exchanges, and QUIC protection
-  coverage for observed Initial exchanges.
+- Add VLAN and VXLAN tenant isolation (`SelectTenant` / `TenantCapture`),
+  tenant-scoped DNS transactions and TLS handshake evidence, and
+  tenant-scoped DNS-to-cleartext-HTTP/1 linking (`DNSHTTP1Links`).
+- Add keyed DNS-over-HTTPS (`DoHTransactions`) and DNS-over-TLS
+  (`AnalyzeDNSOverTLS`) transaction evidence.
+- Add authenticated QUIC ALPN, connection-ID rotation, key updates, client IP
+  migration, HTTP/3 transaction evidence, ordinary DNS-over-QUIC exchanges,
+  and QUIC protection coverage for observed Initial exchanges.
 - Attribute TLS hellos, certificate chains, and SMB commands to original
-  packets. Report incomplete keyed TLS observations and reduce unrelated
-  reads in seekable TLS scans.
+  packets. Report incomplete keyed TLS observations, select seekable TLS and
+  HTTP/1 openings before loading unrelated payloads, and expose decoded HTTP/1
+  response artifact coverage (`ResponseArtifact`).
+- Extract shared HPACK and QPACK wire decoding, measure offline
+  ChaCha20-Poly1305 coverage and embedded workload shared reads, and condense
+  repository documentation and Go comments.
 - Qualify the coverage matrix with independent traces and tagged Go and
   go-yara consumer tests.
 
