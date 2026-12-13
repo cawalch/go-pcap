@@ -28,7 +28,7 @@ func (c *Capture) KeyedQUICWithALPN(data, extraKeyLog []byte) ([]KeyedQUICRecord
 // KeyedQUICWithALPNFromReaderAt is the bounded ReaderAt equivalent of
 // [Capture.KeyedQUICWithALPN]. Both passes share [MaxReaderAtScanBytes].
 func (c *Capture) KeyedQUICWithALPNFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
-	return c.keyedQUICReaderAt(r, extraKeyLog, true, nil)
+	return c.keyedQUICReaderAt(r, nil, extraKeyLog, true, nil)
 }
 
 type quicALPNDirection struct {
