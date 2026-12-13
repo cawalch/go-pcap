@@ -61,10 +61,10 @@ func (c *Capture) KeyedQUIC(data, extraKeyLog []byte) ([]KeyedQUICRecord, error)
 // KeyedQUICFromReaderAt is the bounded ReaderAt equivalent of [Capture.KeyedQUIC].
 // Both passes share [MaxReaderAtScanBytes].
 func (c *Capture) KeyedQUICFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
-	return c.keyedQUICReaderAt(r, extraKeyLog, false, nil)
+	return c.keyedQUICReaderAt(r, nil, extraKeyLog, false, nil)
 }
 
-func (c *Capture) keyedQUICReaderAt(r io.ReaderAt, extraKeyLog []byte, alpn bool, coverage *[]QUICConnectionCoverage) ([]KeyedQUICRecord, error) {
+func (c *Capture) keyedQUICReaderAt(r io.ReaderAt, scope *TenantScope, extraKeyLog []byte, alpn bool, coverage *[]QUICConnectionCoverage) ([]KeyedQUICRecord, error) {
 	if err := c.validateContainer(); err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (c *Capture) keyedQUICReaderAt(r io.ReaderAt, extraKeyLog []byte, alpn bool
 	}
 	// Charge reads from both walks directly to the original source.
 	budget := scanReadBudget{r: r, remaining: MaxReaderAtScanBytes}
-	return scanKeyedQUIC(ipFrameSource{capture: c, reader: &budget, needsPayload: quicInitialPayload}, extraKeyLog, alpn, coverage)
+	return scanKeyedQUIC(ipFrameSource{capture: c, reader: &budget, needsPayload: quicInitialPayload, scope: scope}, extraKeyLog, alpn, coverage)
 }
 
 type quicKeyedPath struct {

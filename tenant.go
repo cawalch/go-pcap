@@ -232,6 +232,154 @@ func (t *TenantCapture) SMB2EvidenceFromReaderAt(r io.ReaderAt) ([]SMB2Evidence,
 	return scanSMB2Evidence(source)
 }
 
+// QUIC decrypts QUIC v1 and QUIC v2 Initial flows within this view. Flow
+// indices refer to the view. Correlation and limits follow [Capture.QUIC].
+func (t *TenantCapture) QUIC(data []byte) ([]QUICRecord, error) {
+	return scanQUIC(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, nil)
+}
+
+// QUICFromReaderAt is the bounded ReaderAt equivalent of [TenantCapture.QUIC].
+func (t *TenantCapture) QUICFromReaderAt(r io.ReaderAt) ([]QUICRecord, error) {
+	return scanQUIC(ipFrameSource{capture: t.capture, reader: r, needsPayload: quicInitialPayload, scope: &t.scope}, nil)
+}
+
+// KeyedQUIC finds authenticated QUIC v1/v2 1-RTT packets within this view.
+// Flow indices refer to the view and packet indices to the original capture.
+// Keys, association, and limits follow [Capture.KeyedQUIC].
+func (t *TenantCapture) KeyedQUIC(data, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
+	return scanKeyedQUIC(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog, false, nil)
+}
+
+// KeyedQUICFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.KeyedQUIC]. Both passes share [MaxReaderAtScanBytes].
+func (t *TenantCapture) KeyedQUICFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
+	return t.capture.keyedQUICReaderAt(r, &t.scope, extraKeyLog, false, nil)
+}
+
+// KeyedQUICWithALPN reports authenticated QUIC 1-RTT packets and server-selected
+// ALPN within this view. Flow indices refer to the view and packet indices to
+// the original capture. Keys and limits follow [Capture.KeyedQUICWithALPN].
+func (t *TenantCapture) KeyedQUICWithALPN(data, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
+	return scanKeyedQUIC(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog, true, nil)
+}
+
+// KeyedQUICWithALPNFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.KeyedQUICWithALPN]. Both passes share [MaxReaderAtScanBytes].
+func (t *TenantCapture) KeyedQUICWithALPNFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedQUICRecord, error) {
+	return t.capture.keyedQUICReaderAt(r, &t.scope, extraKeyLog, true, nil)
+}
+
+// AnalyzeKeyedQUIC reports keyed QUIC records and protection coverage within
+// this view. Flow indices refer to the view and packet indices to the original
+// capture. Keys and limits follow [Capture.AnalyzeKeyedQUIC].
+func (t *TenantCapture) AnalyzeKeyedQUIC(data, extraKeyLog []byte) (KeyedQUICAnalysis, error) {
+	var coverage []QUICConnectionCoverage
+	records, err := scanKeyedQUIC(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog, true, &coverage)
+	if err != nil {
+		return KeyedQUICAnalysis{}, err
+	}
+	return KeyedQUICAnalysis{Connections: coverage, records: records}, nil
+}
+
+// AnalyzeKeyedQUICFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.AnalyzeKeyedQUIC]. Both passes share [MaxReaderAtScanBytes].
+func (t *TenantCapture) AnalyzeKeyedQUICFromReaderAt(r io.ReaderAt, extraKeyLog []byte) (KeyedQUICAnalysis, error) {
+	var coverage []QUICConnectionCoverage
+	records, err := t.capture.keyedQUICReaderAt(r, &t.scope, extraKeyLog, true, &coverage)
+	if err != nil {
+		return KeyedQUICAnalysis{}, err
+	}
+	return KeyedQUICAnalysis{Connections: coverage, records: records}, nil
+}
+
+// KeyedHTTP3Transactions recovers authenticated HTTP/3 request stream evidence
+// within this view. Flow indices refer to the view and packet indices to the
+// original capture. Keys and limits follow [Capture.KeyedHTTP3Transactions].
+func (t *TenantCapture) KeyedHTTP3Transactions(data, extraKeyLog []byte) ([]KeyedHTTP3Transaction, error) {
+	records, err := t.KeyedQUICWithALPN(data, extraKeyLog)
+	if err != nil {
+		return nil, err
+	}
+	return keyedHTTP3Transactions(records)
+}
+
+// KeyedHTTP3TransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.KeyedHTTP3Transactions]. Both passes share
+// [MaxReaderAtScanBytes].
+func (t *TenantCapture) KeyedHTTP3TransactionsFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedHTTP3Transaction, error) {
+	records, err := t.KeyedQUICWithALPNFromReaderAt(r, extraKeyLog)
+	if err != nil {
+		return nil, err
+	}
+	return keyedHTTP3Transactions(records)
+}
+
+// DoHTransactions reports keyed HTTP/2 and HTTP/3 DNS-over-HTTPS exchanges
+// within this view. Flow indices refer to the view and packet indices to the
+// original capture. Keys and limits follow [Capture.DoHTransactions].
+func (t *TenantCapture) DoHTransactions(data, extraKeyLog []byte) ([]DoHTransaction, error) {
+	return dohTransactions(func() ([]KeyedHTTP2Transaction, error) {
+		return t.KeyedHTTP2Transactions(data, extraKeyLog)
+	}, func() ([]KeyedHTTP3Transaction, error) {
+		return t.KeyedHTTP3Transactions(data, extraKeyLog)
+	})
+}
+
+// DoHTransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.DoHTransactions]. Both keyed analyses share
+// [MaxReaderAtScanBytes].
+func (t *TenantCapture) DoHTransactionsFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]DoHTransaction, error) {
+	if r == nil {
+		return nil, ErrInvalidHeader
+	}
+	budget := scanReadBudget{r: r, remaining: MaxReaderAtScanBytes}
+	return dohTransactions(func() ([]KeyedHTTP2Transaction, error) {
+		return t.KeyedHTTP2TransactionsFromReaderAt(&budget, extraKeyLog)
+	}, func() ([]KeyedHTTP3Transaction, error) {
+		return t.KeyedHTTP3TransactionsFromReaderAt(&budget, extraKeyLog)
+	})
+}
+
+// DoQTransactions reports authenticated DNS-over-QUIC exchanges within this
+// view. Flow indices refer to the view and packet indices to the original
+// capture. Keys and limits follow [Capture.DoQTransactions].
+func (t *TenantCapture) DoQTransactions(data, extraKeyLog []byte) ([]DoQTransaction, error) {
+	connections, err := t.KeyedQUICWithALPN(data, extraKeyLog)
+	if err != nil {
+		return nil, err
+	}
+	return doqTransactions(connections)
+}
+
+// DoQTransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.DoQTransactions]. Both passes share [MaxReaderAtScanBytes].
+func (t *TenantCapture) DoQTransactionsFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]DoQTransaction, error) {
+	connections, err := t.KeyedQUICWithALPNFromReaderAt(r, extraKeyLog)
+	if err != nil {
+		return nil, err
+	}
+	return doqTransactions(connections)
+}
+
+// AnalyzeDNSOverTLS pairs authenticated DNS-over-TLS exchanges and reports
+// TCP/853 TLS opening coverage within this view. Flow indices refer to the
+// view and packet indices to the original capture. Keys and limits follow
+// [Capture.AnalyzeDNSOverTLS].
+func (t *TenantCapture) AnalyzeDNSOverTLS(data, extraKeyLog []byte) (DNSOverTLSAnalysis, error) {
+	return analyzeDNSOverTLS(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog)
+}
+
+// AnalyzeDNSOverTLSFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.AnalyzeDNSOverTLS].
+func (t *TenantCapture) AnalyzeDNSOverTLSFromReaderAt(r io.ReaderAt, extraKeyLog []byte) (DNSOverTLSAnalysis, error) {
+	if r == nil {
+		return DNSOverTLSAnalysis{}, ErrInvalidHeader
+	}
+	source := t.capture.dotReaderAt(r)
+	source.scope = &t.scope
+	return analyzeDNSOverTLS(source, extraKeyLog)
+}
+
 func validTenantVLANs(vlans []uint16, limit int) bool {
 	if len(vlans) > limit {
 		return false

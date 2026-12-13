@@ -74,7 +74,7 @@ func (c *Capture) AnalyzeKeyedQUIC(data, extraKeyLog []byte) (KeyedQUICAnalysis,
 // [Capture.AnalyzeKeyedQUIC]. Its passes share [MaxReaderAtScanBytes].
 func (c *Capture) AnalyzeKeyedQUICFromReaderAt(r io.ReaderAt, extraKeyLog []byte) (KeyedQUICAnalysis, error) {
 	var coverage []QUICConnectionCoverage
-	records, err := c.keyedQUICReaderAt(r, extraKeyLog, true, &coverage)
+	records, err := c.keyedQUICReaderAt(r, nil, extraKeyLog, true, &coverage)
 	if err != nil {
 		return KeyedQUICAnalysis{}, err
 	}
