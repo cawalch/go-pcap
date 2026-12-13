@@ -418,6 +418,12 @@ material. Rows distinguish HTTP/2 stream IDs and identify frame ranges,
 authenticated TLS records, and original packets. Check directional coverage
 and shared HPACK context.
 
+### Explain keyed HTTP/2 coverage
+
+Use `AnalyzeKeyedHTTP2` or its ReaderAt variant for an explanation when
+transaction coverage is incomplete. Consult the reported TLS stopping point
+and HTTP/2 state before interpreting a missing request or body.
+
 ### Export a keyed HTTP/2 exchange as ciphertext
 
 Pass the transaction ID, original input, and matching keys to
