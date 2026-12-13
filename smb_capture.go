@@ -58,8 +58,7 @@ func (c *Capture) SMB2Evidence(data []byte) ([]SMB2Evidence, error) {
 }
 
 // SMB2EvidenceFromReaderAt is the bounded ReaderAt equivalent of
-// [Capture.SMB2Evidence]. The scan reads TCP payloads on any port and shares
-// [MaxReaderAtScanBytes] across packet metadata and payload reads.
+// [Capture.SMB2Evidence]. All packet reads share [MaxReaderAtScanBytes].
 func (c *Capture) SMB2EvidenceFromReaderAt(r io.ReaderAt) ([]SMB2Evidence, error) {
 	return scanSMB2Evidence(c.tcpReaderAt(r))
 }
@@ -108,7 +107,15 @@ func (r *SMB2Evidence) locate(spans []tcpWireSpan, remaining *int) error {
 
 func walkSMB(source ipFrameSource, mode tcpWireMode, visit func(record SMB2Record, opening, offset, length int, spans []tcpWireSpan) error) error {
 	var meta []streamMetadata
-	streams, err := collectStreams(source, 0, &meta, mode)
+	var streams []TCPStream
+	var err error
+	// A compact capture already fits one file read window. Collecting it
+	// directly avoids indexing and rereading its short payloads.
+	if source.capture != nil && source.capture.fileSize > fileWindowSize {
+		streams, err = collectSelectiveSMBStreams(source, &meta, mode)
+	} else {
+		streams, err = collectStreams(source, 0, &meta, mode)
+	}
 	if err != nil {
 		return err
 	}
