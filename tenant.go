@@ -142,6 +142,96 @@ func (t *TenantCapture) HTTP1TransactionsFromReaderAt(r io.ReaderAt) ([]HTTP1Tra
 	return scanHTTP1Transactions(source, nil, nil)
 }
 
+// HTTP2Transactions reports prior-knowledge cleartext HTTP/2 transactions
+// within this view. Flow indices refer to the view and packet indices to the
+// original capture. Limits follow [Capture.HTTP2Transactions].
+func (t *TenantCapture) HTTP2Transactions(data []byte) ([]HTTP2Transaction, error) {
+	return scanHTTP2Transactions(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, nil)
+}
+
+// HTTP2TransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.HTTP2Transactions].
+func (t *TenantCapture) HTTP2TransactionsFromReaderAt(r io.ReaderAt) ([]HTTP2Transaction, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return scanHTTP2Transactions(source, nil)
+}
+
+// KeyedHTTP1Transactions reports authenticated HTTP/1 transactions within this
+// view. Flow indices refer to the view and packet indices to the original
+// capture. Keys, provenance, and limits follow [Capture.KeyedHTTP1Transactions].
+func (t *TenantCapture) KeyedHTTP1Transactions(data, extraKeyLog []byte) ([]KeyedHTTP1Transaction, error) {
+	return scanKeyedHTTP1(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog)
+}
+
+// KeyedHTTP1TransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.KeyedHTTP1Transactions].
+func (t *TenantCapture) KeyedHTTP1TransactionsFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedHTTP1Transaction, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return scanKeyedHTTP1(source, extraKeyLog)
+}
+
+// AnalyzeKeyedHTTP1 reports authenticated HTTP/1 transactions and TLS opening
+// coverage within this view. Flow indices refer to the view and packet indices
+// to the original capture. Keys and limits follow [Capture.AnalyzeKeyedHTTP1].
+func (t *TenantCapture) AnalyzeKeyedHTTP1(data, extraKeyLog []byte) (KeyedHTTP1Analysis, error) {
+	return analyzeKeyedHTTP1(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog)
+}
+
+// AnalyzeKeyedHTTP1FromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.AnalyzeKeyedHTTP1].
+func (t *TenantCapture) AnalyzeKeyedHTTP1FromReaderAt(r io.ReaderAt, extraKeyLog []byte) (KeyedHTTP1Analysis, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return analyzeKeyedHTTP1(source, extraKeyLog)
+}
+
+// KeyedHTTP2Transactions reports authenticated HTTP/2 transactions within this
+// view. Flow indices refer to the view and packet indices to the original
+// capture. Keys, provenance, and limits follow [Capture.KeyedHTTP2Transactions].
+func (t *TenantCapture) KeyedHTTP2Transactions(data, extraKeyLog []byte) ([]KeyedHTTP2Transaction, error) {
+	return scanKeyedHTTP2(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog)
+}
+
+// KeyedHTTP2TransactionsFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.KeyedHTTP2Transactions].
+func (t *TenantCapture) KeyedHTTP2TransactionsFromReaderAt(r io.ReaderAt, extraKeyLog []byte) ([]KeyedHTTP2Transaction, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return scanKeyedHTTP2(source, extraKeyLog)
+}
+
+// AnalyzeKeyedHTTP2 reports authenticated HTTP/2 transactions and TLS opening
+// coverage within this view. Flow indices refer to the view and packet indices
+// to the original capture. Keys and limits follow [Capture.AnalyzeKeyedHTTP2].
+func (t *TenantCapture) AnalyzeKeyedHTTP2(data, extraKeyLog []byte) (KeyedHTTP2Analysis, error) {
+	return analyzeKeyedHTTP2(ipFrameSource{capture: t.capture, data: data, scope: &t.scope}, extraKeyLog)
+}
+
+// AnalyzeKeyedHTTP2FromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.AnalyzeKeyedHTTP2].
+func (t *TenantCapture) AnalyzeKeyedHTTP2FromReaderAt(r io.ReaderAt, extraKeyLog []byte) (KeyedHTTP2Analysis, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return analyzeKeyedHTTP2(source, extraKeyLog)
+}
+
+// SMB2Evidence extracts SMB2 records and packet locations within this view.
+// Flow indices refer to the view and packet indices to the original capture.
+// Limits follow [Capture.SMB2Evidence].
+func (t *TenantCapture) SMB2Evidence(data []byte) ([]SMB2Evidence, error) {
+	return scanSMB2Evidence(ipFrameSource{capture: t.capture, data: data, scope: &t.scope})
+}
+
+// SMB2EvidenceFromReaderAt is the bounded ReaderAt equivalent of
+// [TenantCapture.SMB2Evidence].
+func (t *TenantCapture) SMB2EvidenceFromReaderAt(r io.ReaderAt) ([]SMB2Evidence, error) {
+	source := t.capture.tcpReaderAt(r)
+	source.scope = &t.scope
+	return scanSMB2Evidence(source)
+}
+
 func validTenantVLANs(vlans []uint16, limit int) bool {
 	if len(vlans) > limit {
 		return false
