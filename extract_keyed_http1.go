@@ -36,20 +36,29 @@ func (c *Capture) ExtractKeyedHTTP1TransactionPCAPNGFromReaderAt(r io.ReaderAt, 
 	return c.extractKeyedHTTP1Transaction(flowExportSource{budget: &scanReadBudget{r: r, remaining: MaxReaderAtScanBytes}}, extraKeyLog, w, id)
 }
 
-func (c *Capture) extractKeyedHTTP1Transaction(source flowExportSource, keys []byte, w io.Writer, id KeyedHTTP1TransactionID) error {
+func (c *Capture) prepareKeyedExport(source *flowExportSource, keys []byte, w io.Writer, openingPacket, recordWireOffset, offsetInRecord int, invalidID bool) (ipFrameSource, []tlsProvenanceStream, error) {
 	if err := c.validateContainer(); err != nil {
-		return err
+		return ipFrameSource{}, nil, err
 	}
-	if id.OpeningPacket < 0 || id.OpeningPacket >= min(c.PacketCount, MaxPackets) ||
-		id.RecordWireOffset < 0 || id.RecordWireOffset >= MaxFlowStreamBytes || id.OffsetInRecord < 0 || id.OffsetInRecord >= MaxTLSRecordBytes {
-		return ErrOutOfBounds
+	if invalidID || openingPacket < 0 || openingPacket >= min(c.PacketCount, MaxPackets) ||
+		recordWireOffset < 0 || recordWireOffset >= MaxFlowStreamBytes ||
+		offsetInRecord < 0 || offsetInRecord >= MaxTLSRecordBytes {
+		return ipFrameSource{}, nil, ErrOutOfBounds
 	}
 	if w == nil {
-		return ErrInvalidHeader
+		return ipFrameSource{}, nil, ErrInvalidHeader
 	}
 	source.size = c.fileSize
 	frames := source.transactionFrames(c)
 	streams, err := scanTLSProvenance(frames, keys)
+	if err != nil {
+		return ipFrameSource{}, nil, err
+	}
+	return frames, streams, nil
+}
+
+func (c *Capture) extractKeyedHTTP1Transaction(source flowExportSource, keys []byte, w io.Writer, id KeyedHTTP1TransactionID) error {
+	frames, streams, err := c.prepareKeyedExport(&source, keys, w, id.OpeningPacket, id.RecordWireOffset, id.OffsetInRecord, false)
 	if err != nil {
 		return err
 	}

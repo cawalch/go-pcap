@@ -35,21 +35,7 @@ func (c *Capture) ExtractKeyedHTTP2TransactionPCAPNGFromReaderAt(r io.ReaderAt, 
 }
 
 func (c *Capture) extractKeyedHTTP2Transaction(source flowExportSource, keys []byte, w io.Writer, id KeyedHTTP2TransactionID) error {
-	if err := c.validateContainer(); err != nil {
-		return err
-	}
-	if id.OpeningPacket < 0 || id.OpeningPacket >= min(c.PacketCount, MaxPackets) ||
-		id.RecordWireOffset < 0 || id.RecordWireOffset >= MaxFlowStreamBytes ||
-		id.OffsetInRecord < 0 || id.OffsetInRecord >= MaxTLSRecordBytes ||
-		id.StreamID%2 == 0 || id.StreamID > 0x7fffffff {
-		return ErrOutOfBounds
-	}
-	if w == nil {
-		return ErrInvalidHeader
-	}
-	source.size = c.fileSize
-	frames := source.transactionFrames(c)
-	streams, err := scanTLSProvenance(frames, keys)
+	frames, streams, err := c.prepareKeyedExport(&source, keys, w, id.OpeningPacket, id.RecordWireOffset, id.OffsetInRecord, id.StreamID%2 == 0 || id.StreamID > 0x7fffffff)
 	if err != nil {
 		return err
 	}

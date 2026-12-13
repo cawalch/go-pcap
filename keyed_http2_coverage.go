@@ -43,15 +43,8 @@ func analyzeKeyedHTTP2(source ipFrameSource, keys []byte) (KeyedHTTP2Analysis, e
 	if err != nil || len(streams) == 0 {
 		return KeyedHTTP2Analysis{}, err
 	}
-	openings := make([]KeyedHTTP2OpeningCoverage, len(streams))
-	for i := range streams {
-		s := &streams[i]
-		openings[i] = KeyedHTTP2OpeningCoverage{
-			OpeningPacket: s.openingPacket, FlowIndex: s.FlowIndex,
-			Client: netip.AddrPortFrom(s.SrcAddr, s.SrcPort), Server: netip.AddrPortFrom(s.DstAddr, s.DstPort),
-			ClientCoverage: annotatedTLSCoverage(&s.client, len(s.Client.Data)),
-			ServerCoverage: annotatedTLSCoverage(&s.server, len(s.Server.Data)),
-		}
-	}
-	return KeyedHTTP2Analysis{Transactions: rows, Openings: openings}, nil
+	return KeyedHTTP2Analysis{
+		Transactions: rows,
+		Openings:     buildTLSOpeningCoverage[KeyedHTTP2OpeningCoverage](streams),
+	}, nil
 }

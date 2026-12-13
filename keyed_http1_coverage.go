@@ -86,17 +86,24 @@ func analyzeKeyedHTTP1(source ipFrameSource, keys []byte) (KeyedHTTP1Analysis, e
 	if err != nil || len(streams) == 0 {
 		return KeyedHTTP1Analysis{}, err
 	}
-	openings := make([]KeyedHTTP1OpeningCoverage, len(streams))
+	return KeyedHTTP1Analysis{
+		Transactions: rows,
+		Openings:     buildTLSOpeningCoverage[KeyedHTTP1OpeningCoverage](streams),
+	}, nil
+}
+
+func buildTLSOpeningCoverage[T KeyedHTTP1OpeningCoverage | KeyedHTTP2OpeningCoverage](streams []tlsProvenanceStream) []T {
+	openings := make([]T, len(streams))
 	for i := range streams {
 		s := &streams[i]
-		openings[i] = KeyedHTTP1OpeningCoverage{
+		openings[i] = T(KeyedHTTP1OpeningCoverage{
 			OpeningPacket: s.openingPacket, FlowIndex: s.FlowIndex,
 			Client: netip.AddrPortFrom(s.SrcAddr, s.SrcPort), Server: netip.AddrPortFrom(s.DstAddr, s.DstPort),
 			ClientCoverage: annotatedTLSCoverage(&s.client, len(s.Client.Data)),
 			ServerCoverage: annotatedTLSCoverage(&s.server, len(s.Server.Data)),
-		}
+		})
 	}
-	return KeyedHTTP1Analysis{Transactions: rows, Openings: openings}, nil
+	return openings
 }
 
 func annotatedTLSCoverage(d *tlsDirectionProvenance, size int) TLSDirectionCoverage {
