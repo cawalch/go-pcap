@@ -180,7 +180,7 @@ func (d *http1Direction) observe(f Frame, index, size int) {
 
 // Collect both contiguous directions of each observed TCP opening, with the
 // packet ownership and control evidence used by the HTTP transaction readers.
-func collectHTTPTransactionDirections(source ipFrameSource, interfaces map[int]uint32, selected map[int]bool, pending *http1Payloads) ([]http1Direction, error) {
+func collectHTTPTransactionDirections(source ipFrameSource, interfaces map[int]uint32, selected map[int]bool, pending *httpSelectivePayloads) ([]http1Direction, error) {
 	collector := tcpMessageCollector{separateInterfaces: source.capture != nil && source.capture.SeparateTCPInterfaces}
 	var dirs []http1Direction
 	visit := func(pkt PacketRecord, frame Frame, flow int, payload []byte) error {
@@ -260,11 +260,11 @@ func scanHTTP1Transactions(source ipFrameSource, export *http1TransactionExportS
 	if export != nil {
 		interfaces = export.interfaces
 	}
-	var pending *http1Payloads
+	var pending *httpSelectivePayloads
 	// A compact capture already fits one file read window. Collecting it
 	// directly avoids indexing and rereading its short payloads.
 	if source.capture != nil && source.capture.fileSize > fileWindowSize {
-		pending = new(http1Payloads)
+		pending = newHTTPSelectivePayloads(httpMethodPrefixBytes, hasHTTPMethodPrefix)
 	}
 	dirs, err := collectHTTPTransactionDirections(source, interfaces, nil, pending)
 	if err != nil {

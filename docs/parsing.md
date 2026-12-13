@@ -455,8 +455,11 @@ headers, body state, or full packet membership.
 ### Select a prior-knowledge cleartext HTTP/2 transaction
 
 Use `HTTP2Transactions` or its ReaderAt variant for prior-knowledge HTTP/2.
-The client preface establishes direction. Each row preserves stream
-identity, directional headers and DATA, packet indices, and shared context.
+The client preface establishes direction. On larger captures, the scan checks
+TCP opening prefixes before retaining payloads. The ReaderAt path shares one
+read budget across opening discovery and selected payload reads. Each row
+preserves stream identity, directional headers and DATA, packet indices, and
+shared context.
 
 ### Export a cleartext HTTP/2 transaction
 

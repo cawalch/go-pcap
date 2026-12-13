@@ -2,22 +2,34 @@ package pcap
 
 import "bytes"
 
-const httpMethodPrefixBytes = 8
+const (
+	httpMethodPrefixBytes  = 8
+	maxHTTPSelectivePrefix = len(http2ClientPreface)
+)
 
 // Defer payload reads until an opening qualifies. The existing packet and
 // segment limits bound the index. Cached prefixes fit within the read budget.
-type http1Payloads struct {
-	budget scanReadBudget
-	dirs   [][]http1PayloadRef
+type httpSelectivePayloads struct {
+	budget    scanReadBudget
+	dirs      [][]httpSelectivePayloadRef
+	prefixLen int
+	match     func([]byte) bool
 }
 
-type http1PayloadRef struct {
+type httpSelectivePayloadRef struct {
 	offset int64
 	length int
 	prefix []byte
 }
 
-func (p *http1Payloads) walk(source ipFrameSource, visit func(PacketRecord, Frame, int, []byte) error) error {
+func newHTTPSelectivePayloads(prefixLen int, match func([]byte) bool) *httpSelectivePayloads {
+	return &httpSelectivePayloads{
+		prefixLen: prefixLen,
+		match:     match,
+	}
+}
+
+func (p *httpSelectivePayloads) walk(source ipFrameSource, visit func(PacketRecord, Frame, int, []byte) error) error {
 	var table flowIndexTable
 	index := func(pkt PacketRecord, f Frame, prefix []byte) error {
 		key, _ := makeCanonicalFlowKey(f.IPProtocol, f.SrcAddr, f.SrcPort, f.DstAddr, f.DstPort)
@@ -42,18 +54,18 @@ func (p *http1Payloads) walk(source ipFrameSource, visit func(PacketRecord, Fram
 	})
 }
 
-func (p *http1Payloads) add(dir int, pkt PacketRecord, f Frame, prefix []byte) {
+func (p *httpSelectivePayloads) add(dir int, pkt PacketRecord, f Frame, prefix []byte) {
 	if dir == len(p.dirs) {
 		p.dirs = append(p.dirs, nil)
 	}
-	p.dirs[dir] = append(p.dirs[dir], http1PayloadRef{
+	p.dirs[dir] = append(p.dirs[dir], httpSelectivePayloadRef{
 		offset: pkt.PayloadOffset + int64(f.PayloadOffset),
 		length: int(f.PayloadLength),
 		prefix: bytes.Clone(prefix),
 	})
 }
 
-func (p *http1Payloads) read(source ipFrameSource, ref *http1PayloadRef, offset int, dst []byte) error {
+func (p *httpSelectivePayloads) read(source ipFrameSource, ref *httpSelectivePayloadRef, offset int, dst []byte) error {
 	if source.reader == nil {
 		start := ref.offset + int64(offset)
 		copy(dst, source.data[start:start+int64(len(dst))])
@@ -63,7 +75,7 @@ func (p *http1Payloads) read(source ipFrameSource, ref *http1PayloadRef, offset 
 	return readExactAt(&p.budget, dst[n:], ref.offset+int64(offset+n), source.capture.fileSize)
 }
 
-func (p *http1Payloads) hasMethod(source ipFrameSource, dir int, segments []TCPSegmentInput) (bool, error) {
+func (p *httpSelectivePayloads) matchesOpening(source ipFrameSource, dir int, segments []TCPSegmentInput) (bool, error) {
 	var inline [8]int
 	lengths := inline[:min(len(segments), len(inline))]
 	if len(segments) > len(inline) {
@@ -73,7 +85,8 @@ func (p *http1Payloads) hasMethod(source ipFrameSource, dir int, segments []TCPS
 	for i := range refs {
 		lengths[i] = refs[i].length
 	}
-	var prefix [httpMethodPrefixBytes]byte
+	var buf [maxHTTPSelectivePrefix]byte
+	prefix := buf[:min(p.prefixLen, len(buf))]
 	var readErr error
 	end, gapped := 0, false
 	_, _, err := assembleTCPRanges(segments, lengths, int64(len(prefix)), func(i, limit int, seq uint32, gap bool) {
@@ -91,16 +104,16 @@ func (p *http1Payloads) hasMethod(source ipFrameSource, dir int, segments []TCPS
 	if err != nil {
 		return false, err
 	}
-	return readErr == nil && hasHTTPMethodPrefix(prefix[:end]), readErr
+	return readErr == nil && p.match(prefix[:end]), readErr
 }
 
-func (p *http1Payloads) materialize(source ipFrameSource, dirs []http1Direction, streams []tcpMessageDirection) ([]bool, error) {
+func (p *httpSelectivePayloads) materialize(source ipFrameSource, dirs []http1Direction, streams []tcpMessageDirection) ([]bool, error) {
 	candidates := make([]bool, len(dirs))
 	for i := range dirs {
 		if candidates[i] {
 			continue
 		}
-		match, err := p.hasMethod(source, i, streams[i].segments)
+		match, err := p.matchesOpening(source, i, streams[i].segments)
 		if err != nil {
 			return nil, err
 		}
