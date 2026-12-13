@@ -15,7 +15,7 @@ without cgo or libpcap. The API is experimental before v1.0.
 Install the library in a Go module.
 
 ```sh
-go get github.com/cawalch/go-pcap@v0.2.0
+go get github.com/cawalch/go-pcap@v0.3.0
 ```
 
 This program opens a capture and counts its flows.

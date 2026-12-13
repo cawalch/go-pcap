@@ -2,32 +2,48 @@
 
 ## Unreleased
 
-- Add VLAN and VXLAN tenant isolation (`SelectTenant` / `TenantCapture`),
-  tenant-scoped DNS transactions and TLS handshake evidence, and
-  tenant-scoped DNS-to-cleartext-HTTP/1 linking (`DNSHTTP1Links`).
-- Add keyed DNS-over-HTTPS (`DoHTransactions`) and DNS-over-TLS
-  (`AnalyzeDNSOverTLS`) transaction evidence.
-- Add authenticated QUIC ALPN, connection-ID rotation, key updates, client IP
+## [v0.3.0](https://github.com/cawalch/go-pcap/releases/tag/v0.3.0) - 2026-12-13
+
+### Added
+
+- VLAN and VXLAN tenant isolation (`SelectTenant` / `TenantCapture`) across
+  flows, DNS, DNS transactions, TLS handshake evidence, HTTP/1, HTTP/2,
+  keyed HTTP/1 and HTTP/2 (`AnalyzeKeyedHTTP1`, `AnalyzeKeyedHTTP2`), SMB2
+  evidence, QUIC, keyed QUIC (`KeyedQUICWithALPN`, `AnalyzeKeyedQUIC`),
+  HTTP/3, DoH, DoQ, DoT, and tenant-scoped DNS-to-cleartext-HTTP/1 linking
+  (`DNSHTTP1Links`).
+- Caller-owned incremental TCP stream reassembly for live sessions
+  (`TCPStreamReassembler`) with explicit byte budgets, stalled-flow eviction
+  via `StreamAnomalies`, and an allocation-free in-order fast path.
+- Authenticated QUIC ALPN, connection-ID rotation, key updates, client IP
   migration, HTTP/3 transaction evidence, ordinary DNS-over-QUIC exchanges,
-  and QUIC protection coverage for observed Initial exchanges.
-- Attribute TLS hellos, certificate chains, and SMB commands to original
-  packets. Report incomplete keyed TLS observations, select seekable TLS and
-  HTTP/1 openings before loading unrelated payloads, and expose decoded HTTP/1
-  response artifact coverage (`ResponseArtifact`).
-- Add incremental TCP stream reassembly for live sessions
-  (`TCPStreamReassembler`, #320).
-- Add keyed HTTP/2 TLS opening coverage analysis (`AnalyzeKeyedHTTP2`, #318).
-- Extend decoded response artifact coverage (`ResponseArtifact`) to keyed
-  HTTP/1, HTTP/2, and HTTP/3 transactions (#319).
-- Use selective TCP opening pre-filtering for prior-knowledge cleartext
-  HTTP/2 transactions (`HTTP2Transactions`, #322).
-- Extend `TenantCapture` to HTTP/2, keyed HTTP/1 and HTTP/2 (including
-  `AnalyzeKeyedHTTP2`), and SMB2 evidence (#323).
-- Extract shared HPACK and QPACK wire decoding, measure offline
-  ChaCha20-Poly1305 coverage and embedded workload shared reads, and condense
-  repository documentation and Go comments.
+  and QUIC protection coverage (`AnalyzeKeyedQUIC`).
+- Keyed DNS-over-HTTPS (`DoHTransactions`), paired DNS-over-TLS
+  (`AnalyzeDNSOverTLS`), and keyed HTTP/2 TLS opening coverage
+  (`AnalyzeKeyedHTTP2`).
+- TLS hello, certificate-chain, and SMB command packet attribution
+  (`TLSHandshakeEvidence`, `SMB2Evidence`), incomplete keyed TLS coverage
+  reporting, and decoded response artifact coverage (`ResponseArtifact`)
+  across HTTP/1, keyed HTTP/1, HTTP/2, keyed HTTP/2, and HTTP/3.
+
+### Changed
+
+- Pre-filter seekable TLS, HTTP/1, prior-knowledge HTTP/2, and SMB2
+  openings before loading unrelated TCP payloads on large captures.
+- Extract shared HPACK and QPACK wire decoding (`internal/hpackwire`),
+  deduplicate internal HTTP/TLS coverage and export helpers, measure
+  offline ChaCha20-Poly1305 coverage and embedded workload shared reads,
+  and condense documentation and Go comments.
 - Qualify the coverage matrix with independent traces and tagged Go and
   go-yara consumer tests.
+
+### Platform verification
+
+| Platform | v0.3.0 evidence |
+| --- | --- |
+| Linux | Go 1.26 and stable race tests. Privileged loopback on AMD64 and 386. |
+| macOS | Native tests and datalink discovery with BPF access. |
+| Windows | Native tests. Privileged raw capture remains unverified. |
 
 ## [v0.2.0](https://github.com/cawalch/go-pcap/releases/tag/v0.2.0) - 2026-11-26
 
