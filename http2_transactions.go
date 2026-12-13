@@ -83,6 +83,7 @@ func (t HTTP2Transaction) ID() HTTP2TransactionID {
 // See [HTTP2Transaction] for ownership and [MaxHTTP2FramesPerStream],
 // [MaxHTTPMessagesPerScan], [MaxHTTP2DecodedHeaderBytes], [MaxHTTPBodyBytes]
 // and [MaxHTTPDecodedBodyBytesPerScan] for scan and message limits.
+// For larger captures, the scan checks opening prefixes before retaining payloads.
 func (c *Capture) HTTP2Transactions(data []byte) ([]HTTP2Transaction, error) {
 	return scanHTTP2Transactions(ipFrameSource{capture: c, data: data}, nil)
 }
@@ -117,12 +118,22 @@ type http2Exchange struct {
 	requestInvalid, responseInvalid bool
 }
 
+func hasHTTP2ClientPreface(prefix []byte) bool {
+	return string(prefix) == http2ClientPreface
+}
+
 func scanHTTP2Transactions(source ipFrameSource, export *http2TransactionExportSelection) ([]HTTP2Transaction, error) {
 	var interfaces map[int]uint32
 	if export != nil {
 		interfaces = export.interfaces
 	}
-	dirs, err := collectHTTPTransactionDirections(source, interfaces, nil, nil)
+	var pending *httpSelectivePayloads
+	// A compact capture already fits one file read window. Collecting it
+	// directly avoids indexing and rereading its short payloads.
+	if source.capture != nil && source.capture.fileSize > fileWindowSize {
+		pending = newHTTPSelectivePayloads(len(http2ClientPreface), hasHTTP2ClientPreface)
+	}
+	dirs, err := collectHTTPTransactionDirections(source, interfaces, nil, pending)
 	if err != nil {
 		return nil, err
 	}
