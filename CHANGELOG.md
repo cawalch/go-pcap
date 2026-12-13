@@ -19,6 +19,10 @@
 - Add keyed HTTP/2 TLS opening coverage analysis (`AnalyzeKeyedHTTP2`, #318).
 - Extend decoded response artifact coverage (`ResponseArtifact`) to keyed
   HTTP/1, HTTP/2, and HTTP/3 transactions (#319).
+- Use selective TCP opening pre-filtering for prior-knowledge cleartext
+  HTTP/2 transactions (`HTTP2Transactions`, #322).
+- Extend `TenantCapture` to HTTP/2, keyed HTTP/1 and HTTP/2 (including
+  `AnalyzeKeyedHTTP2`), and SMB2 evidence (#323).
 - Extract shared HPACK and QPACK wire decoding, measure offline
   ChaCha20-Poly1305 coverage and embedded workload shared reads, and condense
   repository documentation and Go comments.
